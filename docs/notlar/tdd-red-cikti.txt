@@ -1,0 +1,21 @@
+# TDD Kırmızı adım çıktısı: mvn test -Dtest=HesapOzetiTddTest (endpoint henüz yok → 404)
+[INFO] Running tr.edu.sakarya.bil002.tdd.HesapOzetiTddTest
+           Status = 404
+           Status = 404
+           Status = 404
+[ERROR] Tests run: 4, Failures: 3, Errors: 0, Skipped: 0, Time elapsed: 7.305 s <<< FAILURE! -- in tr.edu.sakarya.bil002.tdd.HesapOzetiTddTest
+[ERROR] tr.edu.sakarya.bil002.tdd.HesapOzetiTddTest.ozet_yatirmaCekmeToplamlari -- Time elapsed: 0.847 s <<< FAILURE!
+java.lang.AssertionError: Status expected:<200> but was:<404>
+[ERROR] tr.edu.sakarya.bil002.tdd.HesapOzetiTddTest.ozet_transferVeFaizToplamaGirmez -- Time elapsed: 0.032 s <<< FAILURE!
+java.lang.AssertionError: Status expected:<200> but was:<404>
+[ERROR] tr.edu.sakarya.bil002.tdd.HesapOzetiTddTest.ozet_islemsizHesap -- Time elapsed: 0.010 s <<< FAILURE!
+java.lang.AssertionError: Status expected:<200> but was:<404>
+[ERROR] Failures: 
+[ERROR]   HesapOzetiTddTest.ozet_islemsizHesap:57 Status expected:<200> but was:<404>
+[ERROR]   HesapOzetiTddTest.ozet_transferVeFaizToplamaGirmez:72 Status expected:<200> but was:<404>
+[ERROR]   HesapOzetiTddTest.ozet_yatirmaCekmeToplamlari:44 Status expected:<200> but was:<404>
+[ERROR] Tests run: 4, Failures: 3, Errors: 0, Skipped: 0
+[INFO] BUILD FAILURE
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.2.5:test (default-test) on project bankaccount-api: There are test failures.
+[ERROR] 
+[ERROR] Please refer to C:\projeler\bil002-bankaccount\target\surefire-reports for the individual test results.
