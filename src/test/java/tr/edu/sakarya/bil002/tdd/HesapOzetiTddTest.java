@@ -12,6 +12,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
 
 import tr.edu.sakarya.bil002.model.Account;
+import tr.edu.sakarya.bil002.model.Transaction;
+import tr.edu.sakarya.bil002.model.TransactionStatus;
+import tr.edu.sakarya.bil002.model.TransactionType;
+import tr.edu.sakarya.bil002.repository.TransactionRepository;
 import tr.edu.sakarya.bil002.service.AccountService;
 
 /**
@@ -31,6 +35,9 @@ class HesapOzetiTddTest {
 
     @Autowired
     private AccountService accountService;
+
+    @Autowired
+    private TransactionRepository transactionRepository;
 
     @Test
     @DisplayName("TDD-01 Özet: yatırma ve çekme toplamları ile işlem sayısı döner")
@@ -73,6 +80,22 @@ class HesapOzetiTddTest {
                 .andExpect(jsonPath("$.totalDeposited").value(0.0))
                 .andExpect(jsonPath("$.totalWithdrawn").value(0.0))
                 .andExpect(jsonPath("$.transactionCount").value(2));
+    }
+
+    @Test
+    @DisplayName("TDD-05 Özet: FAILED işlemler ne toplamlara ne sayıya girer")
+    void ozet_basarisizIslemlerSayilmaz() throws Exception {
+        // Uygulama şu an FAILED kaydı üretmediği için (H-11) kayıt doğrudan repository'ye yazılır.
+        Account h = accountService.createAccount("Özet", "STANDARD", 100.0);
+        accountService.deposit(h.getAccountNumber(), 40.0);
+        transactionRepository.save(new Transaction(h.getAccountNumber(), TransactionType.WITHDRAWAL, 999.0,
+                140.0, "başarısız deneme", TransactionStatus.FAILED));
+
+        mockMvc.perform(get("/api/accounts/{no}/summary", h.getAccountNumber()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalDeposited").value(40.0))
+                .andExpect(jsonPath("$.totalWithdrawn").value(0.0))
+                .andExpect(jsonPath("$.transactionCount").value(1));
     }
 
     @Test
