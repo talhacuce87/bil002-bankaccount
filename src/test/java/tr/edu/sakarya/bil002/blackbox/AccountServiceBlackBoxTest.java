@@ -531,52 +531,341 @@ class AccountServiceBlackBoxTest {
         assertEquals(0.0, bakiye(hesap), TOL);
     }
 
-    // ===================== DURUM GEÇİŞ TESTLERİ =====================
+    // ===================== DURUM GEÇİŞ TESTLERİ (Gereksinimler §4.2 — 11 satır) =====================
 
     @Test
+    @DisplayName("ST-01 ACTIVE + freezeAccount → FROZEN (başarılı), bakiye korunur")
     void hesap_aktiftenDonduruldu() {
-        // TODO
+        // §4.2 satır 1, R-5.2
+        Account hesap = hesapAc("STANDARD", 120.0);
+        Account sonuc = accountService.freezeAccount(hesap.getAccountNumber());
+        assertEquals(AccountStatus.FROZEN, sonuc.getStatus());
+        assertEquals(120.0, bakiye(hesap), TOL);
     }
 
     @Test
-    void hesap_donduruldutanAktife() {
-        // TODO
+    @DisplayName("ST-02 ACTIVE + unfreezeAccount → reddedilir (409), ACTIVE kalır")
+    void hesap_aktifHesapCozulemez() {
+        // §4.2 satır 2, R-6.1
+        Account hesap = hesapAc("STANDARD", 120.0);
+        assertThrows(InvalidAccountStateException.class,
+                () -> accountService.unfreezeAccount(hesap.getAccountNumber()));
+        assertEquals(AccountStatus.ACTIVE, durum(hesap));
     }
 
     @Test
+    @DisplayName("ST-03 ACTIVE + closeAccount [bakiye = 0] → CLOSED (başarılı)")
     void hesap_aktiftenKapali() {
-        // TODO
+        // §4.2 satır 3, R-7.3
+        Account hesap = hesapAc("STANDARD", 0.0);
+        Account sonuc = accountService.closeAccount(hesap.getAccountNumber());
+        assertEquals(AccountStatus.CLOSED, sonuc.getStatus());
+        assertEquals(AccountStatus.CLOSED, durum(hesap));
+    }
+
+    @Tag("hata")
+    @Test
+    @DisplayName("ST-04 ACTIVE + closeAccount [bakiye ≠ 0] → reddedilir (409), ACTIVE kalır")
+    void hesap_bakiyeliAktifHesapKapatilamaz() {
+        // R-7.2: bakiyesi olan hesap kapatılamaz (§4.2 satır 4). Rapor: H-07
+        // §4.2 satır 4, R-7.2
+        Account hesap = hesapAc("STANDARD", 0.01);
+        assertThrows(InvalidAccountStateException.class,
+                () -> accountService.closeAccount(hesap.getAccountNumber()));
+        assertEquals(AccountStatus.ACTIVE, durum(hesap));
+        assertEquals(0.01, bakiye(hesap), TOL);
+    }
+
+    @Tag("hata")
+    @Test
+    @DisplayName("ST-05 FROZEN + freezeAccount → reddedilir (409, zaten dondurulmuş)")
+    void hesap_dondurulmusTekrarDondurulamaz() {
+        // R-5.1: zaten FROZEN olan hesap için dondurma reddedilir. Rapor: H-08
+        // §4.2 satır 5, R-5.1
+        Account hesap = hesapAc("STANDARD", 50.0);
+        accountService.freezeAccount(hesap.getAccountNumber());
+        assertThrows(InvalidAccountStateException.class,
+                () -> accountService.freezeAccount(hesap.getAccountNumber()));
+        assertEquals(AccountStatus.FROZEN, durum(hesap));
     }
 
     @Test
-    void hesap_kapaliHesapYenidenAcilamaz() {
-        // TODO
+    @DisplayName("ST-06 FROZEN + unfreezeAccount → ACTIVE (başarılı), bakiye korunur")
+    void hesap_donduruldutanAktife() {
+        // §4.2 satır 6, R-6.2
+        Account hesap = hesapAc("STANDARD", 50.0);
+        accountService.freezeAccount(hesap.getAccountNumber());
+        Account sonuc = accountService.unfreezeAccount(hesap.getAccountNumber());
+        assertEquals(AccountStatus.ACTIVE, sonuc.getStatus());
+        assertEquals(50.0, bakiye(hesap), TOL);
     }
 
     @Test
+    @DisplayName("ST-07 FROZEN + closeAccount [bakiye = 0] → CLOSED (başarılı)")
     void hesap_dondurulmusHesapKapatma_bakiyeSifirsa() {
-        // TODO
+        // §4.2 satır 7, R-7.1
+        Account hesap = hesapAc("STANDARD", 0.0);
+        accountService.freezeAccount(hesap.getAccountNumber());
+        Account sonuc = accountService.closeAccount(hesap.getAccountNumber());
+        assertEquals(AccountStatus.CLOSED, sonuc.getStatus());
+    }
+
+    @Tag("hata")
+    @Test
+    @DisplayName("ST-08 FROZEN + closeAccount [bakiye ≠ 0] → reddedilir (409), FROZEN kalır")
+    void hesap_bakiyeliDondurulmusHesapKapatilamaz() {
+        // R-7.2: bakiyesi olan hesap kapatılamaz (§4.2 satır 8). Rapor: H-07
+        // §4.2 satır 8, R-7.2
+        Account hesap = hesapAc("STANDARD", 80.0);
+        accountService.freezeAccount(hesap.getAccountNumber());
+        assertThrows(InvalidAccountStateException.class,
+                () -> accountService.closeAccount(hesap.getAccountNumber()));
+        assertEquals(AccountStatus.FROZEN, durum(hesap));
+        assertEquals(80.0, bakiye(hesap), TOL);
+    }
+
+    @Test
+    @DisplayName("ST-09 CLOSED + freezeAccount → reddedilir (409), CLOSED kalır")
+    void hesap_kapaliHesapDondurulamaz() {
+        // §4.2 satır 9, R-5.1
+        Account hesap = hesapAc("STANDARD", 0.0);
+        accountService.closeAccount(hesap.getAccountNumber());
+        assertThrows(InvalidAccountStateException.class,
+                () -> accountService.freezeAccount(hesap.getAccountNumber()));
+        assertEquals(AccountStatus.CLOSED, durum(hesap));
+    }
+
+    @Test
+    @DisplayName("ST-10 CLOSED + unfreezeAccount → reddedilir (409, kapalı hesap tekrar açılamaz)")
+    void hesap_kapaliHesapYenidenAcilamaz() {
+        // §4.2 satır 10, R-6.1, R-7.4
+        Account hesap = hesapAc("STANDARD", 0.0);
+        accountService.closeAccount(hesap.getAccountNumber());
+        assertThrows(InvalidAccountStateException.class,
+                () -> accountService.unfreezeAccount(hesap.getAccountNumber()));
+        assertEquals(AccountStatus.CLOSED, durum(hesap));
+    }
+
+    @Test
+    @DisplayName("ST-11 CLOSED + closeAccount → reddedilir (409, zaten kapalı)")
+    void hesap_kapaliHesapTekrarKapatilamaz() {
+        // §4.2 satır 11, R-7.1
+        Account hesap = hesapAc("STANDARD", 0.0);
+        accountService.closeAccount(hesap.getAccountNumber());
+        assertThrows(InvalidAccountStateException.class,
+                () -> accountService.closeAccount(hesap.getAccountNumber()));
+        assertEquals(AccountStatus.CLOSED, durum(hesap));
+    }
+
+    // ---------- §4.3 Duruma göre izin verilen işlemler ----------
+
+    @Test
+    @DisplayName("ST-12 FROZEN hesaba faiz uygulanamaz (409), bakiye değişmez")
+    void faiz_dondurulmusHesap_reddedilmeli() {
+        // §4.3, R-8.1
+        Account hesap = hesapAc("STANDARD", 1000.0);
+        accountService.freezeAccount(hesap.getAccountNumber());
+        assertThrows(InvalidAccountStateException.class,
+                () -> accountService.calculateInterest(hesap.getAccountNumber()));
+        assertEquals(1000.0, bakiye(hesap), TOL);
+    }
+
+    @Test
+    @DisplayName("ST-13 CLOSED hesaba faiz uygulanamaz (409)")
+    void faiz_kapaliHesap_reddedilmeli() {
+        // §4.3, R-8.1
+        Account hesap = hesapAc("STANDARD", 0.0);
+        accountService.closeAccount(hesap.getAccountNumber());
+        assertThrows(InvalidAccountStateException.class,
+                () -> accountService.calculateInterest(hesap.getAccountNumber()));
+        assertEquals(AccountStatus.CLOSED, durum(hesap));
+    }
+
+    @Test
+    @DisplayName("ST-14 FROZEN ve CLOSED hesapta sorgulama ve işlem geçmişi serbest")
+    void sorgulamaVeGecmis_tumDurumlardaSerbest() {
+        // §4.3 satır 1, R-9.4
+        Account dondurulmus = hesapAc("STANDARD", 10.0);
+        accountService.freezeAccount(dondurulmus.getAccountNumber());
+        Account kapali = hesapAc("STANDARD", 0.0);
+        accountService.closeAccount(kapali.getAccountNumber());
+
+        assertEquals(AccountStatus.FROZEN, accountService.getAccount(dondurulmus.getAccountNumber()).getStatus());
+        assertNotNull(accountService.getTransactionHistory(dondurulmus.getAccountNumber()));
+        assertEquals(AccountStatus.CLOSED, accountService.getAccount(kapali.getAccountNumber()).getStatus());
+        assertNotNull(accountService.getTransactionHistory(kapali.getAccountNumber()));
     }
 
     // ===================== KARAR TABLOSU — Transfer kuralları =====================
+    // Koşullar: kaynak durumu (A/F/C) × hedef durumu (A/F/C) × aynı hesap mı × bakiye yeterli mi × tutar > 0
 
     @Test
+    @DisplayName("DT-01 K1: kaynak A, hedef A, farklı hesap, bakiye yeterli → transfer başarılı")
     void transfer_ikisiDeAktif_basarili() {
-        // TODO
+        // R-4.6: kaynaktan düşülür, hedefe eklenir.
+        Account kaynak = hesapAc("STANDARD", 1000.0);
+        Account hedef = hesapAc("PREMIUM", 200.0);
+        accountService.transfer(kaynak.getAccountNumber(), hedef.getAccountNumber(), 250.0);
+        assertEquals(750.0, bakiye(kaynak), TOL);
+        assertEquals(450.0, bakiye(hedef), TOL);
     }
 
     @Test
+    @DisplayName("DT-02 K2: kaynak A, hedef A, bakiye yetersiz → 422, iki bakiye değişmez")
+    void transfer_yetersizBakiye_reddedilmeli() {
+        // R-4.5, G-4, G-5
+        Account kaynak = hesapAc("STANDARD", 100.0);
+        Account hedef = hesapAc("STANDARD", 100.0);
+        assert422(() -> accountService.transfer(kaynak.getAccountNumber(), hedef.getAccountNumber(), 500.0));
+        assertEquals(100.0, bakiye(kaynak), TOL);
+        assertEquals(100.0, bakiye(hedef), TOL);
+    }
+
+    @Test
+    @DisplayName("DT-03 K3: kaynak FROZEN → 409, iki bakiye değişmez")
     void transfer_kaynakDondurulmus_reddedilmeli() {
-        // TODO
+        // R-4.3, G-4
+        Account kaynak = hesapAc("STANDARD", 1000.0);
+        Account hedef = hesapAc("STANDARD", 0.0);
+        accountService.freezeAccount(kaynak.getAccountNumber());
+        assertThrows(InvalidAccountStateException.class,
+                () -> accountService.transfer(kaynak.getAccountNumber(), hedef.getAccountNumber(), 100.0));
+        assertEquals(1000.0, bakiye(kaynak), TOL);
+        assertEquals(0.0, bakiye(hedef), TOL);
     }
 
+    @Tag("hata")
     @Test
+    @DisplayName("DT-04 K4: hedef FROZEN → 409, iki bakiye değişmez")
     void transfer_hedefDondurulmus_reddedilmeli() {
-        // TODO
+        // R-4.3: hedef hesap FROZEN ise transfer reddedilir. Rapor: H-10
+        // R-4.3: Her iki hesap da ACTIVE olmalıdır. G-4, G-5
+        Account kaynak = hesapAc("STANDARD", 1000.0);
+        Account hedef = hesapAc("STANDARD", 300.0);
+        accountService.freezeAccount(hedef.getAccountNumber());
+        assertThrows(InvalidAccountStateException.class,
+                () -> accountService.transfer(kaynak.getAccountNumber(), hedef.getAccountNumber(), 100.0));
+        assertEquals(1000.0, bakiye(kaynak), TOL);
+        assertEquals(300.0, bakiye(hedef), TOL);
+    }
+
+    @Tag("hata")
+    @Test
+    @DisplayName("DT-05 K5: hedef CLOSED → 409, iki bakiye değişmez")
+    void transfer_hedefKapali_reddedilmeli() {
+        // R-4.3: hedef hesap CLOSED ise transfer reddedilir. Rapor: H-10
+        // R-4.3, G-4, G-5
+        Account kaynak = hesapAc("STANDARD", 1000.0);
+        Account hedef = hesapAc("STANDARD", 0.0);
+        accountService.closeAccount(hedef.getAccountNumber());
+        assertThrows(InvalidAccountStateException.class,
+                () -> accountService.transfer(kaynak.getAccountNumber(), hedef.getAccountNumber(), 100.0));
+        assertEquals(1000.0, bakiye(kaynak), TOL);
+        assertEquals(0.0, bakiye(hedef), TOL);
     }
 
     @Test
+    @DisplayName("DT-06 K6: kaynak CLOSED → reddedilir, hedef bakiyesi değişmez")
+    void transfer_kaynakKapali_reddedilmeli() {
+        // R-4.3 (kapalı hesabın bakiyesi 0 olduğundan 409 veya 422 ile reddedilmesi kuralı karşılar)
+        Account kaynak = hesapAc("STANDARD", 0.0);
+        Account hedef = hesapAc("STANDARD", 10.0);
+        accountService.closeAccount(kaynak.getAccountNumber());
+        assertThrows(RuntimeException.class,
+                () -> accountService.transfer(kaynak.getAccountNumber(), hedef.getAccountNumber(), 5.0));
+        assertEquals(10.0, bakiye(hedef), TOL);
+        assertEquals(0.0, bakiye(kaynak), TOL);
+    }
+
+    @Tag("hata")
+    @Test
+    @DisplayName("DT-07 K7: aynı hesaba transfer → 400, bakiye değişmez")
     void transfer_ayniHesap_reddedilmeli() {
-        // TODO
+        // R-4.4: aynı hesaba transfer reddedilir (400). Rapor: H-09
+        // R-4.4, §7 (aynı hesaba transfer → 400)
+        Account hesap = hesapAc("STANDARD", 500.0);
+        assertThrows(IllegalArgumentException.class,
+                () -> accountService.transfer(hesap.getAccountNumber(), hesap.getAccountNumber(), 100.0));
+        assertEquals(500.0, bakiye(hesap), TOL);
+    }
+
+    @Test
+    @DisplayName("DT-08 K8: tutar <= 0 (negatif) → 400, iki bakiye değişmez")
+    void transfer_negatifTutar_reddedilmeli() {
+        // R-4.1
+        Account kaynak = hesapAc("STANDARD", 500.0);
+        Account hedef = hesapAc("STANDARD", 500.0);
+        assertThrows(IllegalArgumentException.class,
+                () -> accountService.transfer(kaynak.getAccountNumber(), hedef.getAccountNumber(), -50.0));
+        assertEquals(500.0, bakiye(kaynak), TOL);
+        assertEquals(500.0, bakiye(hedef), TOL);
+    }
+
+    @Test
+    @DisplayName("DT-09 K9: hedef hesap yok → 404, kaynak bakiyesi değişmez (atomiklik)")
+    void transfer_hedefYok_bulunamadi() {
+        // R-4.2, G-5
+        Account kaynak = hesapAc("STANDARD", 500.0);
+        assertThrows(AccountNotFoundException.class,
+                () -> accountService.transfer(kaynak.getAccountNumber(), "1999999997", 100.0));
+        assertEquals(500.0, bakiye(kaynak), TOL);
+    }
+
+    @Test
+    @DisplayName("DT-10 K10: kaynak hesap yok → 404, hedef bakiyesi değişmez")
+    void transfer_kaynakYok_bulunamadi() {
+        // R-4.2, G-5
+        Account hedef = hesapAc("STANDARD", 500.0);
+        assertThrows(AccountNotFoundException.class,
+                () -> accountService.transfer("1999999996", hedef.getAccountNumber(), 100.0));
+        assertEquals(500.0, bakiye(hedef), TOL);
+    }
+
+    // ===================== KARAR TABLOSU — Limit kuralları (hesap türü × tutar) =====================
+
+    @Test
+    @DisplayName("DT-11 Yatırma limiti: 20.000 TL → STANDARD 422, PREMIUM kabul")
+    void limit_yatirma_hesapTuruneGore() {
+        // Bölüm 3, R-2.4
+        Account standart = hesapAc("STANDARD", 0.0);
+        Account premium = hesapAc("PREMIUM", 0.0);
+        assert422(() -> accountService.deposit(standart.getAccountNumber(), 20000.0));
+        accountService.deposit(premium.getAccountNumber(), 20000.0);
+        assertEquals(0.0, bakiye(standart), TOL);
+        assertEquals(20000.0, bakiye(premium), TOL);
+    }
+
+    @Test
+    @DisplayName("DT-12 Günlük çekim limiti: 6.000 TL → STANDARD 422, PREMIUM kabul")
+    void limit_cekim_hesapTuruneGore() {
+        // Bölüm 3, R-3.5
+        Account standart = hesapAc("STANDARD", 10000.0);
+        Account premium = hesapAc("PREMIUM", 10000.0);
+        assert422(() -> accountService.withdraw(standart.getAccountNumber(), 6000.0));
+        accountService.withdraw(premium.getAccountNumber(), 6000.0);
+        assertEquals(10000.0, bakiye(standart), TOL);
+        assertEquals(4000.0, bakiye(premium), TOL);
+    }
+
+    @Test
+    @DisplayName("DT-13 Transferler günlük çekim limitine dahil edilmez")
+    void limit_transferGunlukLimiteDahilDegil() {
+        // R-4.8, Bölüm 3: transferler limite dahil edilmez.
+        Account kaynak = hesapAc("STANDARD", 10000.0);
+        Account hedef = hesapAc("STANDARD", 0.0);
+        accountService.transfer(kaynak.getAccountNumber(), hedef.getAccountNumber(), 4000.0);
+        accountService.withdraw(kaynak.getAccountNumber(), 5000.0);
+        assertEquals(1000.0, bakiye(kaynak), TOL);
+    }
+
+    @Test
+    @DisplayName("DT-14 Başarısız (FAILED) çekim denemeleri günlük limite dahil edilmez")
+    void limit_basarisizDenemelerGunlukLimiteDahilDegil() {
+        // Bölüm 3, §6 dipnot: FAILED kayıtlar günlük limit hesabına dahil edilmez.
+        Account hesap = hesapAc("STANDARD", 100.0);
+        assert422(() -> accountService.withdraw(hesap.getAccountNumber(), 4000.0));
+        accountService.deposit(hesap.getAccountNumber(), 9900.0);
+        accountService.withdraw(hesap.getAccountNumber(), 5000.0);
+        assertEquals(5000.0, bakiye(hesap), TOL);
     }
 }
