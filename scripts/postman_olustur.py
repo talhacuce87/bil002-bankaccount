@@ -84,7 +84,7 @@ para = [
           '{"amount":99999}', [kod(422), HATA_GOVDESI], "R-3.4"),
     istek("16 Olmayan hesaptan çek → 404", "POST", "/api/accounts/1999999999/withdraw", '{"amount":1}',
           [kod(404), HATA_GOVDESI]),
-    istek("17 Faiz uygula → 200", "POST", "/api/accounts/{{hesapNo2}}/interest", None,
+    istek("17 Faiz uygula → 200, PREMIUM faiz (H-03)", "POST", "/api/accounts/{{hesapNo2}}/interest", None,
           [kod(200), 'pm.test("PREMIUM 200 TL → 0,83 TL faiz (R-8.3)", () => '
                      'pm.expect(pm.response.json().balance).to.be.closeTo(200.83, 0.001));'],
           "R-8.3 — 200×0,05/12 = 0,8333 → 0,83 (hata H-03: uygulama 0 ekliyor)"),
