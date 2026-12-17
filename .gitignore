@@ -26,3 +26,4 @@ docs/odev.pdf
 *.local.json
 docs/postman/*.local.postman_environment.json
 performans/sonuclar/html-tmp/
+performans/yerel-deneme/
