@@ -19,3 +19,10 @@ Thumbs.db
 
 ### Log ###
 *.log
+
+### Yerel / gizli ###
+docs/odev.pdf
+.env
+*.local.json
+docs/postman/*.local.postman_environment.json
+performans/sonuclar/html-tmp/
