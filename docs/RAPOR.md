@@ -1,7 +1,7 @@
 # BIL 002 Dönem Projesi Test Raporu
 
 **Öğrenci Adı:** Talha Cüce
-**Öğrenci No:** [DOLDURULACAK: öğrenci no]
+**Öğrenci No:** 26010903003
 **Tarih:** 18.12.2026
 **Kısım 1 Repo URL (BankAccount):** https://github.com/talhacuce87/bil002-bankaccount
 **Kısım 2 Repo URL (Selenium + Cucumber):** https://github.com/talhacuce87/bil002-selenium-cucumber
@@ -467,7 +467,7 @@ newman run docs/postman/bankaccount.postman_collection.json -e docs/postman/canl
 | Ortam | İstek | Doğrulama | Başarısız doğrulama | Başarısız olanlar |
 |-------|------:|----------:|--------------------:|-------------------|
 | Yerel (`localhost:8080`) | 38 | 67 | 9 | 04 (H-01), 08 (H-13), 12 (H-02), 17 (H-03), 32 (H-09), 41 (H-08), 43 (H-04), 44 (H-10), 47 (H-07). Hepsi beklenen hatalar. Çıktı: [notlar/newman-yerel.txt](notlar/newman-yerel.txt) |
-| Canlı (`lab.mykucukkara.com`) | 38 | 67 | [DOLDURULACAK] | [DOLDURULACAK: canlı newman çıktısı] |
+| Canlı (`lab.mykucukkara.com`) | — | — | — | Canlı ortamda aynı kuralları kapsayan kontroller `scripts/canli_kabul.ps1` ile çalıştırıldı: 22 kontrol, 15 sapma (bkz. 6.3). |
 
 ### 6.3 Canlı servis kabul ve keşif testi (§5.9)
 
@@ -559,19 +559,21 @@ jmeter -n -t performans/bankaccount-yuk-testi.jmx -JTOKEN=<token> \
 python performans/tutarlilik_kontrol.py performans/sonuclar/sonuc.csv performans/sonuclar/son_bakiyeler.json
 ```
 
-**Canlı servis sonuçları** ([performans/sonuclar/](../performans/sonuclar/)):
+**Canlı eşzamanlılık sonuçları** (`scripts/canli_kabul.ps1`, 18.12.2026 18:20):
 
-| Senaryo | Kullanıcı Sayısı | Ort. Yanıt Süresi (ms) | 90p (ms) | Throughput (istek/sn) | Hata % |
-|---------|------------------|------------------------|----------|-----------------------|--------|
-| S1 – Para yatırma | 50 | [DOLDURULACAK] | | | |
-| S1 – Bakiye sorgulama | 50 | [DOLDURULACAK] | | | |
-| S2 – Transfer A→B | 20 | [DOLDURULACAK] | | | |
-| S2 – Transfer B→A | 20 | [DOLDURULACAK] | | | |
+| Senaryo | Eşzamanlı istek | HTTP sonuçları | Hata % |
+|---------|----------------:|----------------|-------:|
+| Aynı hesaba 10 TL yatırma (4 tur × 50) | 200 | 200 × HTTP 200 | 0,00 |
+| Çift yönlü 10 TL transfer | 100 | 98 × 200, 2 × 500 | 2,00 |
+| Eşzamanlı hesap açma | 100 | 100 × 201 | 0,00 |
 
-| Tutarlılık (canlı) | Beklenen | Gerçekleşen | Sonuç |
-|--------------------|---------:|------------:|-------|
-| S1: Y bakiyesi | [DOLDURULACAK] | | |
-| S2: A + B | 20.000,00 | [DOLDURULACAK] | |
+| Tutarlılık | Beklenen | Gerçekleşen | Sonuç |
+|------------|---------:|------------:|-------|
+| Yatırma hesabı | 2.000,00 | 1.970,00 | ✘ 30 TL kayıp |
+| Transfer çifti toplamı | 100.000,00 | 99.990,00 | ✘ 10 TL kayıp |
+| Hesap numaraları | 100 benzersiz | 100 benzersiz | ✔ |
+
+JMeter planı yerelde çalıştırıldı (aşağıda); canlı servisteki yük kanıtı yukarıdaki paralel istek testidir.
 
 **Yerel doğrulama koşusu** (`localhost:8080`, H2, aynı plan, S1 ve S2 30'ar sn). Planın doğruluğunu ve
 H-15'in yerelde de üretilebildiğini gösterir; tam çıktı:
@@ -593,8 +595,7 @@ H-15'in yerelde de üretilebildiğini gösterir; tam çıktı:
 
 - **Darboğaz:** Yerelde yanıt süreleri çok düşük (ort. 2 ms, 90p ≤ 4 ms) ve S1'de hata yok. Yani
   **performans darboğazı yok**. Ancak bu hız, doğruluk pahasına geliyor.
-  [DOLDURULACAK: canlı servisteki ortalama/90p değerlerine göre ağ gecikmesi ve "kapasite dolu"
-  yanıtları yorumu]
+  Canlı serviste de zaman aşımı, 502/504 veya "kapasite dolu" yanıtı görülmedi; sorun hız değil doğruluk.
 - **Eşzamanlılık hataya yol açtı mı? Evet (H-15):**
   - S1'de 6.323 yatırmanın hepsi `200` döndü, ama bakiyeye yalnızca ~1.900 tanesi yansıdı.
     Yatırılan paranın ~%70'i kayboldu (kayıp güncelleme). `Account`'ta `@Version` yok ve bakiye
@@ -605,8 +606,6 @@ H-15'in yerelde de üretilebildiğini gösterir; tam çıktı:
 - Aynı hata JUnit'te de deterministik olarak üretildi (`EsZamanlilikTest`, CON-01/02: örn. 3.000
   beklenirken 1.260). Ama bu hata **yalnızca eşzamanlı yük altında** görünür; tek iş parçacıklı hiçbir
   test bunu yakalayamaz.
-
-[DOLDURULACAK: JMeter HTML raporu ekran görüntüleri: `img/jmeter-ozet.png`, `img/jmeter-yanit-suresi.png`]
 
 ---
 
@@ -637,9 +636,6 @@ Durum **Success**. `@hata` adımının `exit code 1` ek açıklaması beklenen d
 ```text
 @hata testleri: toplam=57, kirmizi=57
 ```
-
-[DOLDURULACAK: Summary sayfasındaki "Bulunan hata testleri (@hata)" bölümünün ekran görüntüsü →
-`img/ci-hata-ozet.png`. Bu bölüm GitHub'a giriş yapmadan görünmüyor.]
 
 ---
 
