@@ -526,6 +526,11 @@ hepsi `200` döndü, ama bakiyeye 197'si yansıdı (30 TL kayıp). CL-21'de eşz
 iki hesabın toplamı 10 TL eksildi ve 2 istek `500` döndü. Tek iş parçacıklı hiçbir kontrol bu hatayı
 göstermez.
 
+
+![Canlı kabul testinin terminal çıktısı](img/canli.png)
+
+![Canlı kabul testinin sonuç dosyası (docs/canli/canli_kabul_sonuc.md)](img/canli_sonuc.png)
+
 ---
 
 ## 7. Performans Testi Sonuçları
@@ -559,17 +564,17 @@ jmeter -n -t performans/bankaccount-yuk-testi.jmx -JTOKEN=<token> \
 python performans/tutarlilik_kontrol.py performans/sonuclar/sonuc.csv performans/sonuclar/son_bakiyeler.json
 ```
 
-**Canlı eşzamanlılık sonuçları** (`scripts/canli_kabul.ps1`, 18.12.2026 18:20):
+**Canlı servis eşzamanlılık sonuçları** (`scripts/canli_kabul.ps1`, .NET `HttpClient` ile paralel istekler, 18.12.2026 18:20; ham çıktı: [canli/canli_kabul_sonuc.md](canli/canli_kabul_sonuc.md)):
 
 | Senaryo | Eşzamanlı istek | HTTP sonuçları | Hata % |
 |---------|----------------:|----------------|-------:|
 | Aynı hesaba 10 TL yatırma (4 tur × 50) | 200 | 200 × HTTP 200 | 0,00 |
-| Çift yönlü 10 TL transfer | 100 | 98 × 200, 2 × 500 | 2,00 |
-| Eşzamanlı hesap açma | 100 | 100 × 201 | 0,00 |
+| İki hesap arasında çift yönlü 10 TL transfer | 100 | 98 × HTTP 200, 2 × HTTP 500 | 2,00 |
+| Eşzamanlı hesap açma | 100 | 100 × HTTP 201 | 0,00 |
 
-| Tutarlılık | Beklenen | Gerçekleşen | Sonuç |
-|------------|---------:|------------:|-------|
-| Yatırma hesabı | 2.000,00 | 1.970,00 | ✘ 30 TL kayıp |
+| Tutarlılık (canlı) | Beklenen | Gerçekleşen | Sonuç |
+|--------------------|---------:|------------:|-------|
+| Yatırma hesabı (200 başarılı × 10) | 2.000,00 | 1.970,00 | ✘ 30 TL kayıp |
 | Transfer çifti toplamı | 100.000,00 | 99.990,00 | ✘ 10 TL kayıp |
 | Hesap numaraları | 100 benzersiz | 100 benzersiz | ✔ |
 
@@ -603,9 +608,12 @@ H-15'in yerelde de üretilebildiğini gösterir; tam çıktı:
   - S2'de iki hesabın toplamı 20.000'den 20.020'ye çıktı, yani para "yoktan var oldu". Ayrıca
     isteklerin ~%16'sı veritabanı kilitlenmesi (deadlock, `CannotAcquireLockException`) nedeniyle
     `500` döndü. G-5 (atomiklik) ve G-4 ihlal ediliyor.
+- **Canlıda da aynı hata üretildi:** 200 yatırmanın hepsi `200` döndü ama bakiye 2.000 yerine 1.970 oldu;
+  çift yönlü transferlerde 2 istek `500` döndü ve iki hesabın toplamı 10 TL azaldı.
 - Aynı hata JUnit'te de deterministik olarak üretildi (`EsZamanlilikTest`, CON-01/02: örn. 3.000
   beklenirken 1.260). Ama bu hata **yalnızca eşzamanlı yük altında** görünür; tek iş parçacıklı hiçbir
   test bunu yakalayamaz.
+
 
 ---
 
@@ -636,6 +644,10 @@ Durum **Success**. `@hata` adımının `exit code 1` ek açıklaması beklenen d
 ```text
 @hata testleri: toplam=57, kirmizi=57
 ```
+
+Tüm çalışmaların listesi (13 çalışma, hepsi yeşil):
+
+![GitHub Actions çalışma listesi](img/ci-calismalar.png)
 
 ---
 
