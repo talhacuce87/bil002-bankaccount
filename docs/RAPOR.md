@@ -471,26 +471,60 @@ newman run docs/postman/bankaccount.postman_collection.json -e docs/postman/canl
 
 ### 6.3 Canlı servis kabul ve keşif testi (§5.9)
 
-Canlı servise yalnızca API üzerinden erişen kabul scripti:
-[`scripts/canli_kabul.sh`](../scripts/canli_kabul.sh).
+Canlı servise yalnızca API üzerinden erişen iki kabul scripti var. Her kontrolde yeni hesap açılır
+ve token dosyalara yazılmaz (`<TOKEN>` olarak maskelenir).
 
-- 28 kontrol içerir (K-01 … K-28). Her kontrolde yeni hesap açılır.
-- Eşzamanlı yatırma (K-27) ve eşzamanlı hesap açılışında numara tekrarı (K-28) da sınanır.
-- Token, `BIL002_TOKEN` ortam değişkeninden okunur ve çıktıda `<TOKEN>` olarak maskelenir.
+| Script | Ortam | Kontrol |
+|--------|-------|---------|
+| [`scripts/canli_kabul.ps1`](../scripts/canli_kabul.ps1) | Windows PowerShell | CL-01 … CL-22; eşzamanlı yatırma, transfer ve hesap açılışı dahil |
+| [`scripts/canli_kabul.sh`](../scripts/canli_kabul.sh) | Bash | K-01 … K-28; aynı kurallar, yerel doğrulama için de kullanıldı |
 
-```bash
-export BIL002_TOKEN=<token>
-bash scripts/canli_kabul.sh | tee docs/canli/kabul_sonuc.md
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\canli_kabul.ps1 -Base "https://lab.mykucukkara.com/s/<TOKEN>"
 ```
+
+**Canlı servis sonucu (18.12.2026 18:20):**
+[canli/canli_kabul_sonuc.md](canli/canli_kabul_sonuc.md) ([CSV](canli/canli_kabul_sonuc.csv)).
+22 kontrolün 7'si gereksinime uygun, **15'i sapıyor**.
+
+| ID | Kural | Kontrol | Beklenen | Canlıda gerçekleşen | Sonuç |
+|----|-------|---------|----------|---------------------|-------|
+| CL-01 | R-1.5, R-1.6 | STANDARD hesap açma | 201, 10 haneli no, ACTIVE | 201, 10 haneli no, ACTIVE | ✔ |
+| CL-02 | R-1.4 | Negatif başlangıç bakiyesi (−100) | 400 | 201 | ✘ **H-01** |
+| CL-03 | R-1.2 | Küçük harf hesap türü | 400 | 400 | ✔ |
+| CL-04 | R-10.2 | Olmayan hesabı sorgulama | 404 | 200 | ✘ **H-13** |
+| CL-05 | R-2.2 | 0 TL yatırma | 400, bakiye 100 | 200, bakiye 100 | ✘ **H-02** |
+| CL-06 | R-2.4 | STANDARD tam 10.000 TL yatırma | 200 | 200 | ✔ |
+| CL-07 | R-2.4 | STANDARD 10.000,01 TL yatırma | 422 | 422 | ✔ |
+| CL-08 | R-3.4 | Bakiyenin tamamını çekme (300/300) | 200, bakiye 0 | 422, bakiye 300 | ✘ **H-06** |
+| CL-09 | R-3.3 | FROZEN hesaptan 100 TL çekim | 409, bakiye 500 | 200, bakiye 400 | ✘ **H-04** |
+| CL-10 | R-3.5 | PREMIUM tam 20.000 TL günlük çekim | 200 | 422 | ✘ **H-05** |
+| CL-11 | R-3.5 | STANDARD 5.000 + 0,01 TL çekim | 422 | 422 | ✔ |
+| CL-12 | R-3.8 | Yetersiz bakiyeli çekimden sonra FAILED kaydı | 1 WITHDRAWAL/FAILED | 0 kayıt | ✘ **H-11** |
+| CL-13 | R-5.1 | FROZEN hesabı tekrar dondurma | 409 | 200 | ✘ **H-08** |
+| CL-14 | R-7.2 | Bakiyesi 500 TL olan hesabı kapatma | 409, ACTIVE | 200, CLOSED | ✘ **H-07** |
+| CL-15 | R-8.3 | STANDARD 1.000 TL aylık faiz | 1.002,50 | 1.002,00 | ✘ **H-03** |
+| CL-16 | R-8.3 | PREMIUM 2.500,50 TL aylık faiz | 2.510,92 | 2.510,50 | ✘ **H-03** |
+| CL-17 | R-4.6 | Geçerli 250 TL transfer | 200, 750 / 250 | 200, 750 / 250 | ✔ |
+| CL-18 | R-4.3 | FROZEN hedef hesaba transfer | 409, kaynak 1.000 | 200, kaynak 900 | ✘ **H-10** |
+| CL-19 | R-4.4 | Aynı hesaba transfer | 400 | 200 | ✘ **H-09** |
+| CL-20 | R-2.5, G-4 | 200 eşzamanlı 10 TL yatırma (200'ü de başarılı) | Bakiye 2.000 | **1.970** | ✘ **H-15** |
+| CL-21 | G-5 | 100 eşzamanlı transfer (98 × 200, 2 × 500): iki bakiyenin toplamı | 100.000 | **99.990** | ✘ **H-15** |
+| CL-22 | R-1.5 | 100 eşzamanlı hesap açılışında benzersiz numara | 100 benzersiz | 100 benzersiz | ✔ (H-14 canlıda tetiklenmedi) |
 
 | Ortam | Uygun | Sapma (✘) | Sapan kontroller → hata |
 |-------|------:|----------:|-------------------------|
 | Yerel doğrulama ([notlar/yerel-kabul-sonuc.md](notlar/yerel-kabul-sonuc.md)) | 15 | 13 | K-02→H-01, K-06→H-13, K-08→H-02, K-11→H-11, K-12→H-06, K-15→H-05, K-16→H-04, K-18→H-08, K-19→H-07, K-21→H-09, K-22→H-10, K-25/26→H-03 |
-| **Canlı servis** ([canli/kabul_sonuc.md](canli/kabul_sonuc.md)) | [DOLDURULACAK] | [DOLDURULACAK] | [DOLDURULACAK: canlı çıktıya göre] |
+| **Canlı servis** ([canli/canli_kabul_sonuc.md](canli/canli_kabul_sonuc.md)) | 7 | 15 | CL-02→H-01, CL-04→H-13, CL-05→H-02, CL-08→H-06, CL-09→H-04, CL-10→H-05, CL-12→H-11, CL-13→H-08, CL-14→H-07, CL-15/16→H-03, CL-18→H-10, CL-19→H-09, CL-20/21→H-15 |
 
 H-12 (önceki günlerin çekimleri) ve H-14 (numara çakışması) API üzerinden deterministik olarak
-üretilemez. Bunlar yalnızca beyaz kutu testleriyle kanıtlanmıştır. H-15'in canlı servisteki kanıtı
-JMeter tutarlılık kontrolüdür (Bölüm 7).
+üretilemez. Bunlar yalnızca beyaz kutu testleriyle kanıtlanmıştır. Yerelde bulunan diğer 13 hatanın
+hepsi canlı serviste de doğrulandı.
+
+**Yalnızca canlı servis ve eşzamanlılık altında görülen bulgu: H-15.** CL-20'de 200 eşzamanlı yatırmanın
+hepsi `200` döndü, ama bakiyeye 197'si yansıdı (30 TL kayıp). CL-21'de eşzamanlı transferlerden sonra
+iki hesabın toplamı 10 TL eksildi ve 2 istek `500` döndü. Tek iş parçacıklı hiçbir kontrol bu hatayı
+göstermez.
 
 ---
 
@@ -844,7 +878,9 @@ Her hatayı yakalayan testlerin hepsi `@Tag("hata")` / `@hata` ile etiketlidir. 
   - JMeter (yerel): S1'de 44.180 TL kayıp; S2'de toplam 20.020 ve isteklerin ~%16'sında
     kilitlenme kaynaklı 500.
   - Neden: Bakiye oku-değiştir-yaz ile güncelleniyor; `Account`'ta `@Version` veya satır kilidi yok.
-  - Canlı: [DOLDURULACAK: canlı JMeter tutarlılık sonucu]
+  - **Canlı servis:** 200 eşzamanlı 10 TL yatırmanın hepsi başarılı, ama bakiye 2.000 yerine
+    1.970 (CL-20). 100 eşzamanlı transferden sonra iki hesabın toplamı 100.000 yerine 99.990; 2 istek 500
+    döndü (CL-21).
 - **Yakalayan test:**
   - `EsZamanlilikTest.eszamanliYatirma_bakiyeTutarli` (CON-01)
   - `EsZamanlilikTest.eszamanliTransfer_toplamSabit` (CON-02)
